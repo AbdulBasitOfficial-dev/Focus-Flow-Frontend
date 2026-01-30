@@ -1,0 +1,72 @@
+.progress {
+  width: 100%;
+}
+
+.progress__label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary, #a0aec0);
+}
+
+.progress__track {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.progress__fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+/* Variants */
+.progress--default .progress__fill {
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+}
+
+.progress--success .progress__fill {
+  background: linear-gradient(90deg, #48bb78 0%, #38a169 100%);
+}
+
+.progress--warning .progress__fill {
+  background: linear-gradient(90deg, #f6ad55 0%, #ed8936 100%);
+}
+
+.progress--danger .progress__fill {
+  background: linear-gradient(90deg, #f56565 0%, #c53030 100%);
+}
+
+.progress--streak .progress__fill {
+  background: linear-gradient(90deg, #f093fb 0%, #f5576c 100%);
+}
+
+/* Sizes */
+.progress--small .progress__track {
+  height: 0.375rem;
+}
+
+.progress--medium .progress__track {
+  height: 0.625rem;
+}
+
+.progress--large .progress__track {
+  height: 1rem;
+}
+
+/* Animation */
+.progress--animated .progress__fill {
+  animation: shimmer 2s infinite;
+  background-size: 200% 100%;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
