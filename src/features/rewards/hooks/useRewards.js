@@ -76,6 +76,17 @@ export function useRewards() {
     }
   };
 
+  const generateDefaultMilestones = async (taskId) => {
+    try {
+      const result = await milestonesService.generateDefaults(taskId);
+      // Refresh the milestones list after generation
+      await fetchData();
+      return { success: true, milestones: result.milestones };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  };
+
   useEffect(() => {
     fetchData();
   }, [fetchData]);
@@ -92,6 +103,7 @@ export function useRewards() {
     changeTitle,
     createMilestone,
     deleteMilestone,
+    generateDefaultMilestones,
   };
 }
 

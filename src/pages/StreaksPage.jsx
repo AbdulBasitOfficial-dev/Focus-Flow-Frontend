@@ -188,7 +188,9 @@ export default function StreaksPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <h3 className="font-bold text-slate-900 truncate group-hover:text-orange-600 transition-colors">
-                          {streak.taskTitle || "Unnamed Task"}
+                          {streak.taskTitle ||
+                            streak.taskId?.title ||
+                            "(Deleted Task)"}
                         </h3>
                         <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
                           <span className="flex items-center gap-1">
@@ -273,7 +275,9 @@ export default function StreaksPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-slate-900 truncate">
-                          {streak.taskTitle || "Unnamed Task"}
+                          {streak.taskTitle ||
+                            streak.taskId?.title ||
+                            "(Deleted Task)"}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">

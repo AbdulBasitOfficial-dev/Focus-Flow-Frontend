@@ -1,3 +1,4 @@
+import { useState, useEffect, useCallback } from "react";
 import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import {
@@ -10,6 +11,8 @@ import {
   AlertCircle,
   RefreshCw,
   Plus,
+  TrendingUp,
+  Loader2,
 } from "lucide-react";
 import {
   Card,
@@ -19,8 +22,8 @@ import {
   StatCard,
   Badge,
   Button,
-  Avatar,
   SkeletonLoader,
+  DailyProgressChart,
 } from "../components/ui";
 import MainLayout from "../components/layout/MainLayout";
 import { useDashboard } from "../hooks/useDashboard";
@@ -30,18 +33,126 @@ import { dailyLogsService } from "../services";
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
-  const { overview, tasks, isLoading, error, refreshAll } = useDashboard();
+  const { overview, tasks, isLoading, error, refreshAll, fetchHistory } =
+    useDashboard();
   const todayDate = format(new Date(), "EEEE, MMMM do");
 
-  // Quick complete task handler
-  const handleQuickComplete = async (taskId) => {
-    try {
-      await dailyLogsService.completeTask(taskId);
-      refreshAll();
-    } catch (err) {
-      console.error("Failed to complete task:", err);
+  // Local state for optimistic updates and loading states
+  const [localTasks, setLocalTasks] = useState([]);
+  const [completingTaskId, setCompletingTaskId] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyData, setHistoryData] = useState(null);
+  const [historyRange, setHistoryRange] = useState("7d");
+
+  // Sync local tasks with fetched tasks
+  useEffect(() => {
+    if (tasks && tasks.length > 0) {
+      setLocalTasks(tasks);
     }
-  };
+  }, [tasks]);
+
+  // Fetch history data on mount and when range changes
+  useEffect(() => {
+    const loadHistory = async () => {
+      setHistoryLoading(true);
+      try {
+        const data = await fetchHistory(historyRange);
+        setHistoryData(data);
+      } catch (err) {
+        console.error("Failed to load history:", err);
+      } finally {
+        setHistoryLoading(false);
+      }
+    };
+    loadHistory();
+  }, [historyRange, fetchHistory]);
+
+  // Quick complete task handler with optimistic update
+  const handleQuickComplete = useCallback(
+    async (taskId, e) => {
+      // Prevent card click event bubbling
+      if (e) {
+        e.stopPropagation();
+      }
+
+      // Find the task
+      const task = localTasks.find((t) => t.taskId === taskId);
+      if (!task || task.todayStatus === "completed") {
+        return;
+      }
+
+      // Set loading state
+      setCompletingTaskId(taskId);
+
+      // Optimistic update
+      setLocalTasks((prevTasks) =>
+        prevTasks.map((t) =>
+          t.taskId === taskId
+            ? {
+                ...t,
+                todayStatus: "completed",
+                streak: {
+                  ...t.streak,
+                  currentStreak: t.streak.currentStreak + 1,
+                },
+              }
+            : t,
+        ),
+      );
+
+      try {
+        // Get today's date in YYYY-MM-DD format
+        const today = format(new Date(), "yyyy-MM-dd");
+        await dailyLogsService.completeTask(taskId, today);
+
+        // Refresh all data to sync with backend
+        await refreshAll();
+
+        // Refresh history to update the graph
+        const newHistory = await fetchHistory(historyRange);
+        setHistoryData(newHistory);
+      } catch (err) {
+        console.error("Failed to complete task:", err);
+        // Revert optimistic update on error
+        setLocalTasks((prevTasks) =>
+          prevTasks.map((t) =>
+            t.taskId === taskId
+              ? {
+                  ...t,
+                  todayStatus: "pending",
+                  streak: {
+                    ...t.streak,
+                    currentStreak: Math.max(0, t.streak.currentStreak - 1),
+                  },
+                }
+              : t,
+          ),
+        );
+      } finally {
+        setCompletingTaskId(null);
+      }
+    },
+    [localTasks, refreshAll, fetchHistory, historyRange],
+  );
+
+  // Handle task card click - navigate to tasks page
+  const handleTaskClick = useCallback(() => {
+    navigate("/tasks");
+  }, [navigate]);
+
+  // Handle arrow button click - navigate to tasks page
+  const handleArrowClick = useCallback(
+    (e) => {
+      e.stopPropagation();
+      navigate("/tasks");
+    },
+    [navigate],
+  );
+
+  // Handle history range change
+  const handleRangeChange = useCallback((range) => {
+    setHistoryRange(range);
+  }, []);
 
   // Handle Loading State
   if (isLoading && !overview) {
@@ -111,6 +222,9 @@ export default function DashboardPage() {
     icon: "🌟",
   };
 
+  // Use local tasks for rendering (supports optimistic updates)
+  const displayTasks = localTasks.length > 0 ? localTasks : tasks;
+
   return (
     <MainLayout>
       <div className="space-y-8 animate-fade-in">
@@ -178,6 +292,74 @@ export default function DashboardPage() {
           />
         </div>
 
+        {/* Daily Progress Chart Section */}
+        <Card className="overflow-visible">
+          <CardHeader className="pb-2">
+            <div className="flex items-center gap-2">
+              <div className="p-2 bg-indigo-100 rounded-lg">
+                <TrendingUp className="w-4 h-4 text-indigo-600" />
+              </div>
+              <CardTitle className="text-base">Daily Progress</CardTitle>
+            </div>
+            <div className="flex items-center gap-2">
+              {["7d", "14d", "30d"].map((range) => (
+                <button
+                  key={range}
+                  onClick={() => handleRangeChange(range)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                    historyRange === range
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {range === "7d"
+                    ? "7 Days"
+                    : range === "14d"
+                      ? "2 Weeks"
+                      : "30 Days"}
+                </button>
+              ))}
+            </div>
+          </CardHeader>
+          <CardBody className="pt-4">
+            <DailyProgressChart
+              data={historyData?.dailyStats || []}
+              isLoading={historyLoading}
+              height={260}
+            />
+            {historyData?.summary && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-4 border-t border-slate-100">
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-emerald-600">
+                    {historyData.summary.totalCompleted}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Completed
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-amber-600">
+                    {historyData.summary.totalMissed}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium">Missed</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-indigo-600">
+                    {historyData.summary.totalPointsEarned}
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium">Points</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-2xl font-bold text-violet-600">
+                    {Math.round(historyData.summary.averageCompletionRate)}%
+                  </p>
+                  <p className="text-xs text-slate-500 font-medium">Avg Rate</p>
+                </div>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Column: Tasks (2/3 width) */}
@@ -186,7 +368,7 @@ export default function DashboardPage() {
               <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 Today's Tasks
                 <span className="text-xs font-medium bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">
-                  {tasks.length}
+                  {displayTasks.length}
                 </span>
               </h2>
               <Button
@@ -200,27 +382,44 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-4">
-              {tasks.length > 0 ? (
-                tasks.map((task) => (
+              {displayTasks.length > 0 ? (
+                displayTasks.map((task) => (
                   <Card
                     key={task.taskId}
-                    className="group hover:border-indigo-200 transition-all"
+                    className="group hover:border-indigo-200 transition-all cursor-pointer"
                     hover
+                    onClick={handleTaskClick}
                   >
                     <CardBody className="flex items-center gap-4 p-4">
-                      {/* Status Checkbox/Icon */}
+                      {/* Status Checkbox/Icon - Clickable for completion */}
                       <div className="flex-shrink-0">
-                        <div
-                          className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                        <button
+                          onClick={(e) => handleQuickComplete(task.taskId, e)}
+                          disabled={
+                            task.todayStatus === "completed" ||
+                            completingTaskId === task.taskId
+                          }
+                          className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all duration-200 ${
                             task.todayStatus === "completed"
-                              ? "bg-emerald-500 border-emerald-500 text-white"
+                              ? "bg-emerald-500 border-emerald-500 text-white cursor-default"
                               : task.todayStatus === "missed"
-                                ? "bg-rose-100 border-rose-200 text-rose-500"
-                                : "border-slate-300 group-hover:border-indigo-500 text-transparent"
+                                ? "bg-rose-100 border-rose-200 text-rose-500 hover:bg-rose-200"
+                                : completingTaskId === task.taskId
+                                  ? "bg-indigo-100 border-indigo-300 text-indigo-500"
+                                  : "border-slate-300 hover:border-emerald-500 hover:bg-emerald-50 text-transparent hover:text-emerald-500"
                           }`}
+                          title={
+                            task.todayStatus === "completed"
+                              ? "Completed!"
+                              : "Click to complete"
+                          }
                         >
-                          <CheckCircle2 className="w-4 h-4" />
-                        </div>
+                          {completingTaskId === task.taskId ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4" />
+                          )}
+                        </button>
                       </div>
 
                       {/* Task Info */}
@@ -238,6 +437,11 @@ export default function DashboardPage() {
                           {task.todayStatus === "pending" && (
                             <Badge variant="primary" dot size="small">
                               Pending
+                            </Badge>
+                          )}
+                          {task.todayStatus === "completed" && (
+                            <Badge variant="success" size="small">
+                              Done
                             </Badge>
                           )}
                         </div>
@@ -259,11 +463,13 @@ export default function DashboardPage() {
                         </div>
                       </div>
 
-                      {/* Action */}
+                      {/* Action Arrow Button - Navigate to task details */}
                       <Button
                         variant="ghost"
                         size="small"
                         className="opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={handleArrowClick}
+                        title="View task details"
                       >
                         <ArrowRight className="w-4 h-4" />
                       </Button>
@@ -272,7 +478,11 @@ export default function DashboardPage() {
                     {/* Completion Rate indicator (Subtle border at bottom) */}
                     <div className="h-0.5 bg-slate-50 w-full overflow-hidden">
                       <div
-                        className="h-full bg-slate-200 opacity-50"
+                        className={`h-full transition-all duration-500 ${
+                          task.todayStatus === "completed"
+                            ? "bg-emerald-400"
+                            : "bg-slate-200 opacity-50"
+                        }`}
                         style={{ width: `${task.completionRate}%` }}
                       />
                     </div>
@@ -330,7 +540,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="w-full bg-black/20 rounded-full h-2.5 backdrop-blur-sm overflow-hidden border border-white/5">
                     <div
-                      className="bg-gradient-to-r from-yellow-300 to-amber-400 h-full rounded-full shadow-lg"
+                      className="bg-gradient-to-r from-yellow-300 to-amber-400 h-full rounded-full shadow-lg transition-all duration-500"
                       style={{
                         width: `${Math.min(((overview?.milestones?.totalAchieved || 0) / 10) * 100, 100)}%`,
                       }}

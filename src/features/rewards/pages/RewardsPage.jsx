@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Trophy,
   Gift,
@@ -8,9 +8,16 @@ import {
   AlertCircle,
   Lock,
   Trophy as TrophyIcon,
+  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import MainLayout from "../../../components/layout/MainLayout";
-import { Button, SkeletonLoader, Badge } from "../../../components/ui";
+import {
+  Button,
+  SkeletonLoader,
+  Badge,
+  useToast,
+} from "../../../components/ui";
 import { useRewards } from "../hooks/useRewards";
 import { BadgeCard } from "../components/BadgeCard";
 import { UserRewardCard } from "../components/UserRewardCard";
@@ -18,6 +25,7 @@ import { UserRewardModal } from "../components/UserRewardModal";
 import { Link } from "react-router-dom";
 
 export default function RewardsPage() {
+  const toast = useToast();
   const {
     milestones,
     isLoading,
@@ -25,11 +33,37 @@ export default function RewardsPage() {
     createMilestone,
     deleteMilestone,
     titleInfo,
+    refreshRewards,
   } = useRewards();
   const [filter, setFilter] = useState("all"); // 'all', 'achieved', 'locked'
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const totalPoints = titleInfo?.points || 0;
+
+  // Get newly achieved milestones (achieved within last 24 hours) for highlighting
+  const recentlyAchieved = useMemo(() => {
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    return milestones.filter(
+      (m) => m.achieved && m.achievedAt && new Date(m.achievedAt) > oneDayAgo,
+    );
+  }, [milestones]);
+
+  // Show toast for newly achieved milestones
+  useEffect(() => {
+    if (recentlyAchieved.length > 0 && !isLoading) {
+      // Only show toast for very recent ones (within last 5 minutes)
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+      const veryRecent = recentlyAchieved.filter(
+        (m) => new Date(m.achievedAt) > fiveMinutesAgo,
+      );
+      if (veryRecent.length > 0) {
+        toast.reward(
+          "🎉 Reward Unlocked!",
+          `You've achieved "${veryRecent[0].rewardText}"!`,
+        );
+      }
+    }
+  }, [milestones.length]); // Only run when milestones count changes
 
   const { systemBadges, personalRewards } = useMemo(() => {
     const system = milestones.filter((m) => m.rewardType !== "custom");
@@ -64,15 +98,26 @@ export default function RewardsPage() {
   );
 
   const handleCreateReward = async (data) => {
-    return await createMilestone(data);
+    const result = await createMilestone(data);
+    return result;
   };
 
   const handleDeleteReward = async (id) => {
     if (
       window.confirm("Are you sure you want to remove this personal reward?")
     ) {
-      await deleteMilestone(id);
+      const result = await deleteMilestone(id);
+      if (result.success) {
+        toast.success("Reward Removed", "Personal reward has been deleted.");
+      } else {
+        toast.error("Error", result.error || "Failed to delete reward.");
+      }
     }
+  };
+
+  const handleRefresh = async () => {
+    await refreshRewards();
+    toast.info("Refreshed", "Rewards data has been updated.");
   };
 
   return (
@@ -146,6 +191,15 @@ export default function RewardsPage() {
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Button>
           </Link>
+
+          <Button
+            variant="ghost"
+            onClick={handleRefresh}
+            className="text-slate-500 hover:text-indigo-600"
+            icon={<RefreshCw className="w-4 h-4" />}
+          >
+            Refresh
+          </Button>
         </div>
 
         {error && (
@@ -153,7 +207,61 @@ export default function RewardsPage() {
             <AlertCircle className="w-10 h-10 text-rose-500" />
             <h3 className="text-rose-900 font-bold">Failed to load rewards</h3>
             <p className="text-rose-600/80 text-sm max-w-sm">{error}</p>
+            <Button
+              variant="primary"
+              onClick={handleRefresh}
+              className="mt-2"
+              icon={<RefreshCw className="w-4 h-4" />}
+            >
+              Try Again
+            </Button>
           </div>
+        )}
+
+        {/* Recently Unlocked Section - Show system-generated rewards that were just achieved */}
+        {recentlyAchieved.length > 0 && !isLoading && (
+          <section className="animate-fade-in">
+            <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-3xl p-6 shadow-lg shadow-amber-100/50">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-600">
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-amber-900">
+                    🎉 Recently Unlocked!
+                  </h3>
+                  <p className="text-xs text-amber-700">
+                    You've achieved {recentlyAchieved.length} new reward
+                    {recentlyAchieved.length > 1 ? "s" : ""} in the last 24
+                    hours
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {recentlyAchieved.slice(0, 5).map((milestone) => (
+                  <div
+                    key={milestone._id}
+                    className="bg-white px-4 py-2 rounded-xl border border-amber-100 flex items-center gap-2 shadow-sm"
+                  >
+                    <Trophy className="w-4 h-4 text-amber-500" />
+                    <span className="text-sm font-bold text-slate-800 truncate max-w-[200px]">
+                      {milestone.rewardText}
+                    </span>
+                    <Badge variant="success" size="small">
+                      +{milestone.targetPoints} pts
+                    </Badge>
+                  </div>
+                ))}
+                {recentlyAchieved.length > 5 && (
+                  <div className="bg-amber-100/50 px-4 py-2 rounded-xl flex items-center">
+                    <span className="text-xs font-bold text-amber-700">
+                      +{recentlyAchieved.length - 5} more
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
         )}
 
         {/* Personal Rewards Section */}

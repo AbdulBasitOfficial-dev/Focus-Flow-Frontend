@@ -67,6 +67,16 @@ export const milestonesService = {
     const response = await apiClient.delete(`/milestones/${id}`);
     return response.data;
   },
+
+  /**
+   * Generate default system milestones for a task
+   */
+  generateDefaults: async (taskId) => {
+    const response = await apiClient.post(
+      `/milestones/task/${taskId}/generate-defaults`,
+    );
+    return response.data;
+  },
 };
 
 export default milestonesService;
