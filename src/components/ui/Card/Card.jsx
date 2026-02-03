@@ -12,13 +12,13 @@ export function Card({
   ...props
 }) {
   const baseClasses =
-    "relative rounded-xl border transition-all duration-200 overflow-hidden";
+    "relative rounded-xl transition-all duration-200 overflow-hidden";
 
   const variants = {
-    default: "bg-white border-slate-200 shadow-sm",
-    flat: "bg-slate-50 border-transparent",
-    outlined: "bg-transparent border-slate-200",
-    elevated: "bg-white border-transparent shadow-md",
+    default: "",
+    flat: "border-transparent",
+    outlined: "bg-transparent",
+    elevated: "border-transparent",
   };
 
   const paddings = {
@@ -33,13 +33,33 @@ export function Card({
       baseClasses,
       variants[variant],
       paddings[padding],
-      hover && "hover:-translate-y-1 hover:shadow-lg cursor-pointer",
+      hover && "hover:-translate-y-1 cursor-pointer",
       className,
     ),
   );
 
+  // Get shadow based on variant
+  const getShadow = () => {
+    if (variant === "elevated") {
+      return "var(--shadow-md)";
+    }
+    if (variant === "default") {
+      return "var(--shadow-sm)";
+    }
+    return "none";
+  };
+
   return (
-    <div className={classes} onClick={onClick} {...props}>
+    <div
+      className={classes}
+      onClick={onClick}
+      style={{
+        backgroundColor: "var(--color-bg-secondary)",
+        border: "1px solid var(--color-border-primary)",
+        boxShadow: getShadow(),
+      }}
+      {...props}
+    >
       {children}
     </div>
   );
@@ -59,7 +79,8 @@ export function CardHeader({ children, className = "", ...props }) {
 export function CardTitle({ children, className = "", ...props }) {
   return (
     <h3
-      className={twMerge("text-lg font-semibold text-slate-900", className)}
+      className={twMerge("text-lg font-semibold", className)}
+      style={{ color: "var(--color-text-primary)" }}
       {...props}
     >
       {children}
@@ -69,7 +90,11 @@ export function CardTitle({ children, className = "", ...props }) {
 
 export function CardBody({ children, className = "", ...props }) {
   return (
-    <div className={twMerge("text-slate-600", className)} {...props}>
+    <div
+      className={twMerge("", className)}
+      style={{ color: "var(--color-text-secondary)" }}
+      {...props}
+    >
       {children}
     </div>
   );
@@ -79,9 +104,10 @@ export function CardFooter({ children, className = "", ...props }) {
   return (
     <div
       className={twMerge(
-        "mt-4 pt-4 border-t border-slate-100 flex items-center justify-between",
+        "mt-4 pt-4 flex items-center justify-between",
         className,
       )}
+      style={{ borderTop: "1px solid var(--color-border-primary)" }}
       {...props}
     >
       {children}

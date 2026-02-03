@@ -12,12 +12,13 @@ import {
   Flame,
 } from "lucide-react";
 import { Button } from "../ui";
-
 import { useAuth } from "../../store/AuthContext";
+import { useAvatar } from "../../hooks/useAvatar";
 
 export function Sidebar({ isOpen, onClose, className }) {
   const location = useLocation();
   const { user } = useAuth();
+  const { currentAvatar } = useAvatar();
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -29,6 +30,26 @@ export function Sidebar({ isOpen, onClose, className }) {
   ];
 
   const isActive = (path) => location.pathname === path;
+
+  // Render avatar based on selection
+  const renderAvatar = () => {
+    if (currentAvatar.src) {
+      return (
+        <img
+          src={currentAvatar.src}
+          alt={`${currentAvatar.label} avatar`}
+          className="w-8 h-8 rounded-full object-cover"
+        />
+      );
+    }
+    return (
+      <div
+        className={`w-8 h-8 rounded-full bg-gradient-to-br ${currentAvatar.bgGradient} flex items-center justify-center text-white font-bold text-xs`}
+      >
+        {user?.name?.charAt(0).toUpperCase() || "U"}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -42,16 +63,29 @@ export function Sidebar({ isOpen, onClose, className }) {
         aria-hidden="true"
       />
 
-      {/* Sidebar container */}
-      <div
+      {/* Sidebar container - Fixed position on desktop, overlay on mobile */}
+      <aside
         className={clsx(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto lg:flex lg:flex-col",
+          // Base styles
+          "fixed inset-y-0 left-0 z-50 w-64 flex flex-col",
+          // Mobile: slide in/out
+          "transform transition-transform duration-200 ease-in-out",
           isOpen ? "translate-x-0" : "-translate-x-full",
+          // Desktop: always visible
+          "lg:translate-x-0",
           className,
         )}
+        style={{
+          backgroundColor: "var(--color-bg-secondary)",
+          borderRight: "1px solid var(--color-border-primary)",
+          height: "100vh",
+        }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between h-16 px-6 border-b border-slate-100">
+        <div
+          className="flex items-center justify-between h-16 px-6 flex-shrink-0"
+          style={{ borderBottom: "1px solid var(--color-border-primary)" }}
+        >
           <div className="flex items-center gap-2">
             <Zap className="w-6 h-6 text-indigo-600 fill-current" />
             <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-violet-600">
@@ -68,7 +102,7 @@ export function Sidebar({ isOpen, onClose, className }) {
           </Button>
         </div>
 
-        {/* Navigation */}
+        {/* Navigation - Scrollable if content overflows */}
         <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
           {navigation.map((item) => {
             const active = isActive(item.href);
@@ -80,8 +114,26 @@ export function Sidebar({ isOpen, onClose, className }) {
                   "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                   active
                     ? "bg-indigo-50 text-indigo-700"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                    : "hover:text-slate-900",
                 )}
+                style={
+                  !active
+                    ? {
+                        color: "var(--color-text-secondary)",
+                      }
+                    : {}
+                }
+                onMouseEnter={(e) => {
+                  if (!active) {
+                    e.currentTarget.style.backgroundColor =
+                      "var(--color-bg-tertiary)";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!active) {
+                    e.currentTarget.style.backgroundColor = "transparent";
+                  }
+                }}
                 onClick={() => window.innerWidth < 1024 && onClose()}
               >
                 <item.icon
@@ -98,23 +150,38 @@ export function Sidebar({ isOpen, onClose, className }) {
           })}
         </nav>
 
-        {/* User Profile / Footer */}
-        <div className="p-4 border-t border-slate-100">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-slate-50 border border-slate-100">
-            <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-xs">
-              {user?.name?.charAt(0).toUpperCase() || "U"}
-            </div>
+        {/* User Profile / Footer - Fixed at bottom */}
+        <div
+          className="p-4 flex-shrink-0"
+          style={{ borderTop: "1px solid var(--color-border-primary)" }}
+        >
+          <Link
+            to="/profile"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:opacity-90"
+            style={{
+              backgroundColor: "var(--color-bg-tertiary)",
+              border: "1px solid var(--color-border-primary)",
+            }}
+            onClick={() => window.innerWidth < 1024 && onClose()}
+          >
+            {renderAvatar()}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-slate-900 truncate">
+              <p
+                className="text-sm font-medium truncate"
+                style={{ color: "var(--color-text-primary)" }}
+              >
                 {user?.name || "User"}
               </p>
-              <p className="text-xs text-slate-500 truncate">
+              <p
+                className="text-xs truncate"
+                style={{ color: "var(--color-text-tertiary)" }}
+              >
                 {user?.role === "admin" ? "Administrator" : "Free Plan"}
               </p>
             </div>
-          </div>
+          </Link>
         </div>
-      </div>
+      </aside>
     </>
   );
 }

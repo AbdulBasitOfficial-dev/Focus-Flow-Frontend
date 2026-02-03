@@ -5,6 +5,7 @@ import { Button } from "../ui";
 import { useNotifications } from "../../store/NotificationsContext";
 import { useDashboard } from "../../hooks/useDashboard";
 import { useAuth } from "../../store/AuthContext";
+import { useAvatar } from "../../hooks/useAvatar";
 
 export function TopBar({ onMenuClick }) {
   const location = useLocation();
@@ -12,6 +13,7 @@ export function TopBar({ onMenuClick }) {
   const { unreadCount } = useNotifications();
   const { overview } = useDashboard();
   const { user } = useAuth();
+  const { currentAvatar } = useAvatar();
 
   const streak = overview?.streaks?.longestCurrent || 0;
 
@@ -21,8 +23,34 @@ export function TopBar({ onMenuClick }) {
     return path.charAt(0).toUpperCase() + path.slice(1);
   };
 
+  // Render avatar based on selection
+  const renderAvatar = () => {
+    if (currentAvatar.src) {
+      return (
+        <img
+          src={currentAvatar.src}
+          alt={`${currentAvatar.label} avatar`}
+          className="w-8 h-8 rounded-full object-cover"
+        />
+      );
+    }
+    return (
+      <div
+        className={`w-8 h-8 rounded-full bg-gradient-to-br ${currentAvatar.bgGradient} flex items-center justify-center text-white font-bold text-xs`}
+      >
+        {user?.name?.charAt(0).toUpperCase() || "U"}
+      </div>
+    );
+  };
+
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200">
+    <header
+      className="h-16 flex-shrink-0 transition-colors duration-200"
+      style={{
+        backgroundColor: "var(--color-bg-secondary)",
+        borderBottom: "1px solid var(--color-border-primary)",
+      }}
+    >
       <div className="flex items-center justify-between h-full px-4 lg:px-8">
         <div className="flex items-center gap-4">
           <Button
@@ -35,10 +63,23 @@ export function TopBar({ onMenuClick }) {
           </Button>
 
           {/* Breadcrumbs / Page Title */}
-          <div className="flex items-center gap-2 text-sm text-slate-500">
+          <div
+            className="flex items-center gap-2 text-sm"
+            style={{ color: "var(--color-text-tertiary)" }}
+          >
             <span className="hidden sm:inline">FocusFlow</span>
-            <span className="hidden sm:inline text-slate-300">/</span>
-            <h1 className="font-semibold text-slate-900">{getPageTitle()}</h1>
+            <span
+              className="hidden sm:inline"
+              style={{ color: "var(--color-text-muted)" }}
+            >
+              /
+            </span>
+            <h1
+              className="font-semibold"
+              style={{ color: "var(--color-text-primary)" }}
+            >
+              {getPageTitle()}
+            </h1>
           </div>
         </div>
 
@@ -55,18 +96,25 @@ export function TopBar({ onMenuClick }) {
             </span>
           </button>
 
-          <div className="h-6 w-px bg-slate-200 mx-1 hidden sm:block" />
+          <div
+            className="h-6 w-px mx-1 hidden sm:block"
+            style={{ backgroundColor: "var(--color-border-primary)" }}
+          />
 
           {/* Notifications */}
           <Button
             variant="ghost"
             size="small"
             onClick={() => navigate("/notifications")}
-            className="relative text-slate-500 hover:text-slate-700"
+            className="relative"
+            style={{ color: "var(--color-text-tertiary)" }}
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 rounded-full border-2 border-white text-white text-[10px] font-bold flex items-center justify-center">
+              <span
+                className="absolute top-1 right-1 w-4 h-4 bg-rose-500 rounded-full border-2 text-white text-[10px] font-bold flex items-center justify-center"
+                style={{ borderColor: "var(--color-bg-secondary)" }}
+              >
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
@@ -75,9 +123,10 @@ export function TopBar({ onMenuClick }) {
           {/* User Profile */}
           <button
             onClick={() => navigate("/profile")}
-            className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-xs hover:bg-indigo-200 transition-colors"
+            className="rounded-full hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+            aria-label="Go to profile"
           >
-            {user?.name?.charAt(0).toUpperCase() || "U"}
+            {renderAvatar()}
           </button>
         </div>
       </div>

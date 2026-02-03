@@ -11,3 +11,4 @@ export * from "./Tag";
 export * from "./Tooltip";
 export * from "./DailyProgressChart";
 export * from "./Toast";
+export * from "./Toggle";

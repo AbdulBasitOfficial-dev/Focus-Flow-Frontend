@@ -7,19 +7,23 @@ export default function MainLayout({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex font-sans">
-      {/* Sidebar */}
-      <Sidebar
-        isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-        className="flex-shrink-0"
-      />
+    <div
+      className="h-screen overflow-hidden flex font-sans transition-colors duration-200"
+      style={{ backgroundColor: "var(--color-bg-primary)" }}
+    >
+      {/* Sidebar - Fixed on desktop */}
+      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out">
+      {/* Main Content Area - Takes remaining space and scrolls */}
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden lg:ml-64">
+        {/* TopBar - Sticky at top */}
         <TopBar onMenuClick={() => setIsSidebarOpen(true)} />
 
-        <main className="flex-1 p-4 lg:p-8 overflow-y-auto overflow-x-hidden">
+        {/* Scrollable Content Area */}
+        <main
+          className="flex-1 p-4 lg:p-8 overflow-y-auto overflow-x-hidden"
+          style={{ scrollBehavior: "smooth" }}
+        >
           <div className="max-w-7xl mx-auto w-full">{children}</div>
         </main>
       </div>
